@@ -14,20 +14,20 @@ spec:
         app: dohjang-s3
     spec:
       containers:
-        - name: localstack
-          image: localstack/localstack:latest
+        - name: s3mock
+          image: adobe/s3mock:latest
           ports:
-            - containerPort: 4566
+            - containerPort: 9090
           env:
-            - name: SERVICES
-              value: s3
-            - name: DEFAULT_REGION
-              value: us-east-1
-            - name: PERSISTENCE
-              value: "1"
+            - name: initialBuckets
+              value: dohjang-media
+            - name: retainFilesOnExit
+              value: "true"
+            - name: root
+              value: /data
           volumeMounts:
             - name: data
-              mountPath: /var/lib/localstack
+              mountPath: /data
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -46,5 +46,5 @@ spec:
     app: dohjang-s3
   ports:
     - name: s3
-      port: 4566
-      targetPort: 4566
+      port: 9090
+      targetPort: 9090

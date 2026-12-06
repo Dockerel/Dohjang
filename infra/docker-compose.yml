@@ -16,19 +16,19 @@ services:
       timeout: 5s
       retries: 10
 
-  localstack:
-    image: localstack/localstack:latest
+  s3mock:
+    image: adobe/s3mock:latest
     container_name: dohjang-s3
     environment:
-      SERVICES: s3
-      DEFAULT_REGION: ${S3_REGION:-us-east-1}
-      PERSISTENCE: 1
+      initialBuckets: ${S3_BUCKET:-dohjang-media}
+      retainFilesOnExit: "true"
+      root: /data
     ports:
-      - "${S3_PORT:-4566}:4566"
+      - "${S3_PORT:-9090}:9090"
     volumes:
-      - dohjang_s3data:/var/lib/localstack
+      - dohjang_s3data:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:4566/_localstack/health | grep -q '\"s3\"'"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/ >/dev/null 2>&1 || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 15
