@@ -28,17 +28,21 @@ export class StorageService {
     };
 
     this.bucket = this.config.get<string>('S3_BUCKET', 'dohjang-media');
-    this.internalClient = new S3Client({
+    const commonConfig = {
       region,
-      endpoint,
       forcePathStyle,
       credentials,
+      // Disable automatic CRC32 checksum query params on presigned URLs (required for Cloudflare R2 & S3Mock).
+      requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+      responseChecksumValidation: 'WHEN_REQUIRED' as const,
+    };
+    this.internalClient = new S3Client({
+      ...commonConfig,
+      endpoint,
     });
     this.signingClient = new S3Client({
-      region,
+      ...commonConfig,
       endpoint: publicEndpoint,
-      forcePathStyle,
-      credentials,
     });
   }
 

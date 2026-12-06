@@ -78,6 +78,11 @@ describe('Dohjang E2E Flow (Auth -> Groups -> Member Directory -> Pins)', () => 
       headers: { 'Content-Type': 'image/jpeg' },
       body: new Uint8Array(jpegBuffer),
     });
+    if (!putResp.ok) {
+      throw new Error(
+        `Presigned PUT failed (${putResp.status}): ${await putResp.text()}`,
+      );
+    }
     expect(putResp.ok).toBe(true);
 
     const completeRes = await request(app.getHttpServer())
