@@ -1,33 +1,33 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: dohjang-minio
+  name: dohjang-s3
 spec:
-  serviceName: dohjang-minio
+  serviceName: dohjang-s3
   replicas: 1
   selector:
     matchLabels:
-      app: dohjang-minio
+      app: dohjang-s3
   template:
     metadata:
       labels:
-        app: dohjang-minio
+        app: dohjang-s3
     spec:
       containers:
-        - name: minio
-          image: minio/minio:RELEASE.2025-02-28T09-55-16Z
-          args: ["server", "/data", "--console-address", ":9001"]
+        - name: localstack
+          image: localstack/localstack:latest
           ports:
-            - containerPort: 9000
-            - containerPort: 9001
+            - containerPort: 4566
           env:
-            - name: MINIO_ROOT_USER
-              value: minioadmin
-            - name: MINIO_ROOT_PASSWORD
-              value: minioadmin123
+            - name: SERVICES
+              value: s3
+            - name: DEFAULT_REGION
+              value: us-east-1
+            - name: PERSISTENCE
+              value: "1"
           volumeMounts:
             - name: data
-              mountPath: /data
+              mountPath: /var/lib/localstack
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -40,14 +40,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: dohjang-minio
+  name: dohjang-s3
 spec:
   selector:
-    app: dohjang-minio
+    app: dohjang-s3
   ports:
-    - name: api
-      port: 9000
-      targetPort: 9000
-    - name: console
-      port: 9001
-      targetPort: 9001
+    - name: s3
+      port: 4566
+      targetPort: 4566

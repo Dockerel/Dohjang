@@ -16,37 +16,23 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio:RELEASE.2025-02-28T09-55-16Z
-    container_name: dohjang-minio
-    command: server /data --console-address ":9001"
+  localstack:
+    image: localstack/localstack:latest
+    container_name: dohjang-s3
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin123}
+      SERVICES: s3
+      DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      PERSISTENCE: 1
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${S3_PORT:-4566}:4566"
     volumes:
-      - dohjang_minio:/data
+      - dohjang_s3data:/var/lib/localstack
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:4566/_localstack/health | grep -q '\"s3\"'"]
       interval: 5s
       timeout: 5s
-      retries: 10
-
-  minio-init:
-    image: minio/mc:RELEASE.2025-02-21T16-00-46Z
-    container_name: dohjang-minio-init
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 ${S3_ACCESS_KEY_ID:-minioadmin} ${S3_SECRET_ACCESS_KEY:-minioadmin123};
-      mc mb --ignore-existing local/${S3_BUCKET:-dohjang-media};
-      exit 0;
-      "
+      retries: 15
 
 volumes:
   dohjang_pgdata:
-  dohjang_minio:
+  dohjang_s3data:
