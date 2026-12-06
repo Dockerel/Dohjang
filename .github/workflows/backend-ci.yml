@@ -34,20 +34,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      minio:
-        image: minio/minio:RELEASE.2025-02-28T09-55-16Z
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin123
-        ports:
-          - 9000:9000
-        options: >-
-          --health-cmd "mc ready local"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-        entrypoint: /usr/bin/minio
-        cmd: server /data
 
     defaults:
       run:
@@ -79,8 +65,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Create MinIO bucket
+      - name: Start MinIO & create bucket
         run: |
+          docker run -d --name ci-minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin123 \
+            minio/minio:RELEASE.2025-02-28T09-55-16Z server /data
+          for i in $(seq 1 20); do
+            curl -sf http://localhost:9000/minio/health/live && break
+            sleep 1
+          done
           docker run --rm --network host minio/mc:RELEASE.2025-02-21T16-00-46Z \
             sh -c "mc alias set ci http://localhost:9000 minioadmin minioadmin123 && mc mb --ignore-existing ci/dohjang-media"
 
@@ -124,10 +118,15 @@ jobs:
             ${{ env.IMAGE_NAME }}:latest
 
       - name: Deploy to Kubernetes
-        if: secrets.KUBECONFIG_B64 != ''
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
         run: |
+          if [ -z "$KUBECONFIG_B64" ]; then
+            echo "KUBECONFIG_B64 secret not set; skipping Kubernetes deploy."
+            exit 0
+          fi
           mkdir -p ~/.kube
-          echo "${{ secrets.KUBECONFIG_B64 }}" | base64 -d > ~/.kube/config
+          echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
           chmod 600 ~/.kube/config
           cd k8s/overlays/prod
           kubectl kustomize . | sed "s|ghcr.io/dockerel/dohjang-backend:latest|${IMAGE_NAME}:${GITHUB_SHA}|g" | kubectl apply -f -

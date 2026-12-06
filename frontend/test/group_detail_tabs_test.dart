@@ -13,12 +13,12 @@ void main() {
     'GroupDetailScreen defaults to Photo Folder (no map) and splits Shared Pins into second tab',
     (tester) async {
       const groupId = 'group-1';
-      final fakeDetail = TripGroupDetail(
+      const fakeDetail = TripGroupDetail(
         id: groupId,
         name: '도쿄 가을 여행',
         totalMediaCount: 2,
         totalPinCount: 1,
-        memberDirectories: const [
+        memberDirectories: [
           MemberDirectoryModel(
             userId: 'u1',
             nickname: '민수',

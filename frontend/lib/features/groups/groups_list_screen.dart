@@ -71,10 +71,10 @@ class GroupsListScreen extends ConsumerWidget {
                       horizontal: 16,
                       vertical: 10,
                     ),
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFFFEFEA),
-                      foregroundColor: const Color(0xFFD9483B),
-                      child: const Icon(Icons.folder_shared_rounded),
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFFEFEA),
+                      foregroundColor: Color(0xFFD9483B),
+                      child: Icon(Icons.folder_shared_rounded),
                     ),
                     title: Text(
                       group.name,

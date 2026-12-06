@@ -293,7 +293,7 @@ class _CreatePinScreenState extends ConsumerState<CreatePinScreen> {
           const SizedBox(height: 12),
           groupsAsync.when(
             data: (groups) => DropdownButtonFormField<String?>(
-              value: _selectedGroupId,
+              initialValue: _selectedGroupId,
               decoration: const InputDecoration(
                 labelText: '여행 그룹 설정 (선택 — 그룹에 자동 공유)',
                 border: OutlineInputBorder(),

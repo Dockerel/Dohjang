@@ -1,5 +1,10 @@
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  errors:
+    # Flutter 3.47+ marks package:flutter/material.dart as deprecated_member_use info.
+    deprecated_member_use: ignore
+
 linter:
   rules:
     prefer_const_constructors: true
