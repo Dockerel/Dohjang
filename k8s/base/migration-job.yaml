@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dohjang-prisma-migrate-template
+spec:
+  schedule: "0 0 1 1 *"
+  suspend: true
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: migrate
+              image: ghcr.io/dockerel/dohjang-backend:latest
+              command: ["npx", "prisma", "migrate", "deploy"]
+              envFrom:
+                - configMapRef:
+                    name: dohjang-backend-config
+                - secretRef:
+                    name: dohjang-backend-secret
+                    optional: true

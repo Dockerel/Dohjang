@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SocialProvider {
+  GOOGLE
+  KAKAO
+  APPLE
+  DEV
+}
+
+enum GroupRole {
+  OWNER
+  MEMBER
+}
+
+enum MediaType {
+  PHOTO
+  VIDEO
+}
+
+model User {
+  id             String          @id @default(uuid()) @db.Uuid
+  nickname       String          @db.VarChar(60)
+  avatarUrl      String?         @map("avatar_url")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  socialAccounts SocialAccount[]
+  refreshTokens  RefreshToken[]
+  createdGroups  TripGroup[]     @relation("GroupCreator")
+  memberships    GroupMember[]
+  mediaItems     MediaItem[]
+  pins           Pin[]
+
+  @@map("users")
+}
+
+model SocialAccount {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  provider       SocialProvider
+  providerUserId String         @map("provider_user_id") @db.VarChar(191)
+  email          String?        @db.VarChar(191)
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("social_accounts")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model TripGroup {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String        @db.VarChar(100)
+  description String?       @db.VarChar(300)
+  startDate   DateTime?     @map("start_date") @db.Date
+  endDate     DateTime?     @map("end_date") @db.Date
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  createdBy   User          @relation("GroupCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  members     GroupMember[]
+  invites     GroupInvite[]
+  mediaItems  MediaItem[]
+  pins        Pin[]
+
+  @@map("trip_groups")
+}
+
+model GroupMember {
+  groupId  String    @map("group_id") @db.Uuid
+  userId   String    @map("user_id") @db.Uuid
+  role     GroupRole @default(MEMBER)
+  joinedAt DateTime  @default(now()) @map("joined_at")
+
+  group    TripGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+model GroupInvite {
+  id        String    @id @default(uuid()) @db.Uuid
+  groupId   String    @map("group_id") @db.Uuid
+  token     String    @unique @db.VarChar(64)
+  expiresAt DateTime? @map("expires_at")
+  isRevoked Boolean   @default(false) @map("is_revoked")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  group     TripGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("group_invites")
+}
+
+model MediaItem {
+  id           String     @id @default(uuid()) @db.Uuid
+  uploaderId   String     @map("uploader_id") @db.Uuid
+  groupId      String?    @map("group_id") @db.Uuid
+  mediaType    MediaType  @map("media_type")
+  originalKey  String     @unique @map("original_key") @db.VarChar(512)
+  thumbnailKey String?    @map("thumbnail_key") @db.VarChar(512)
+  mimeType     String     @map("mime_type") @db.VarChar(100)
+  sizeBytes    BigInt     @map("size_bytes")
+  width        Int?
+  height       Int?
+  durationSec  Int?       @map("duration_sec")
+  latitude     Float?
+  longitude    Float?
+  takenAt      DateTime?  @map("taken_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  uploader     User       @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  group        TripGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  pinPhotos    PinPhoto[]
+
+  @@index([groupId, uploaderId, createdAt(sort: Desc)])
+  @@index([groupId, createdAt(sort: Desc)])
+  @@index([uploaderId])
+  @@map("media_items")
+}
+
+model Pin {
+  id          String     @id @default(uuid()) @db.Uuid
+  authorId    String     @map("author_id") @db.Uuid
+  groupId     String?    @map("group_id") @db.Uuid
+  latitude    Float
+  longitude   Float
+  description String     @db.VarChar(300)
+  visitedAt   DateTime?  @map("visited_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  group       TripGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  photos      PinPhoto[]
+
+  @@index([latitude, longitude])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([groupId, createdAt(sort: Desc)])
+  @@map("pins")
+}
+
+model PinPhoto {
+  pinId       String    @map("pin_id") @db.Uuid
+  mediaItemId String    @map("media_item_id") @db.Uuid
+  sortOrder   Int       @map("sort_order")
+
+  pin         Pin       @relation(fields: [pinId], references: [id], onDelete: Cascade)
+  mediaItem   MediaItem @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+
+  @@id([pinId, mediaItemId])
+  @@unique([pinId, sortOrder])
+  @@index([mediaItemId])
+  @@map("pin_photos")
+}

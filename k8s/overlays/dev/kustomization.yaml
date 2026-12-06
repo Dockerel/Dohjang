@@ -1,0 +1,44 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dohjang-dev
+
+resources:
+  - ../../base
+  - postgres.yaml
+  - minio.yaml
+
+patches:
+  - target:
+      kind: Namespace
+      name: dohjang
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: dohjang-dev
+  - target:
+      kind: Deployment
+      name: dohjang-backend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: ConfigMap
+      name: dohjang-backend-config
+    patch: |-
+      - op: replace
+        path: /data/NODE_ENV
+        value: development
+      - op: replace
+        path: /data/ALLOW_DEV_LOGIN
+        value: "true"
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: dohjang-backend
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: dohjang-backend

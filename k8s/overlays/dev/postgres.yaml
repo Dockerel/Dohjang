@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dohjang-postgres
+spec:
+  serviceName: dohjang-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dohjang-postgres
+  template:
+    metadata:
+      labels:
+        app: dohjang-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgis/postgis:16-3.4-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: dohjang
+            - name: POSTGRES_PASSWORD
+              value: dohjang_dev_pw
+            - name: POSTGRES_DB
+              value: dohjang
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dohjang-postgres
+spec:
+  selector:
+    app: dohjang-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

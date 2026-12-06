@@ -1,0 +1,136 @@
+name: Backend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "k8s/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "k8s/**"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_USER: dohjang
+          POSTGRES_PASSWORD: dohjang_ci_pw
+          POSTGRES_DB: dohjang_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dohjang -d dohjang_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: minio/minio:RELEASE.2025-02-28T09-55-16Z
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin123
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "mc ready local"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        entrypoint: /usr/bin/minio
+        cmd: server /data
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://dohjang:dohjang_ci_pw@localhost:5432/dohjang_test?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters
+      JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters
+      ALLOW_DEV_LOGIN: "true"
+      S3_ENDPOINT: http://localhost:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: dohjang-media
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin123
+      S3_FORCE_PATH_STYLE: "true"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create MinIO bucket
+        run: |
+          docker run --rm --network host minio/mc:RELEASE.2025-02-21T16-00-46Z \
+            sh -c "mc alias set ci http://localhost:9000 minioadmin minioadmin123 && mc mb --ignore-existing ci/dohjang-media"
+
+      - name: Prisma generate & migrate
+        run: |
+          npx prisma validate
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Build & Unit tests
+        run: |
+          npm run build
+          npm run test
+
+      - name: E2E tests
+        run: npm run test:e2e
+
+  build-and-deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: ghcr.io/dockerel/dohjang-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+
+      - name: Deploy to Kubernetes
+        if: secrets.KUBECONFIG_B64 != ''
+        run: |
+          mkdir -p ~/.kube
+          echo "${{ secrets.KUBECONFIG_B64 }}" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+          cd k8s/overlays/prod
+          kubectl kustomize . | sed "s|ghcr.io/dockerel/dohjang-backend:latest|${IMAGE_NAME}:${GITHUB_SHA}|g" | kubectl apply -f -
+          kubectl -n dohjang delete job dohjang-prisma-migrate --ignore-not-found
+          kubectl -n dohjang create job --from=cronjob/dohjang-prisma-migrate-template dohjang-prisma-migrate || true
+          kubectl -n dohjang rollout status deployment/dohjang-backend --timeout=180s

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dohjang-backend-config
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  DEEP_LINK_SCHEME: "dohjang"
+  JWT_ACCESS_EXPIRES_IN: "15m"
+  JWT_REFRESH_EXPIRES_IN: "30d"
+  ALLOW_DEV_LOGIN: "false"
+  S3_REGION: "auto"
+  S3_BUCKET: "dohjang-media"
+  S3_FORCE_PATH_STYLE: "true"
