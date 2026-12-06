@@ -45,13 +45,8 @@ jobs:
       JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters
       JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters
       ALLOW_DEV_LOGIN: "true"
-      S3_ENDPOINT: http://localhost:9090
-      S3_PUBLIC_ENDPOINT: http://localhost:9090
-      S3_REGION: us-east-1
-      S3_BUCKET: dohjang-media
-      S3_ACCESS_KEY_ID: test
-      S3_SECRET_ACCESS_KEY: test
-      S3_FORCE_PATH_STYLE: "true"
+      STORAGE_DRIVER: local
+      STORAGE_SIGNING_SECRET: ci-storage-signing-secret-min-32-chars
 
     steps:
       - uses: actions/checkout@v4
@@ -64,26 +59,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Start S3Mock & verify bucket
-        run: |
-          docker run -d --name ci-s3 -p 9090:9090 \
-            -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=dohjang-media \
-            -e COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT=false \
-            adobe/s3mock:latest
-          ready=false
-          for i in $(seq 1 40); do
-            if curl -sf http://localhost:9090/ >/dev/null; then
-              ready=true
-              break
-            fi
-            sleep 1
-          done
-          if [ "$ready" != "true" ]; then
-            docker logs ci-s3
-            exit 1
-          fi
-          curl -sf -X PUT http://localhost:9090/dohjang-media || true
 
       - name: Prisma generate & migrate
         run: |
@@ -108,6 +83,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -119,7 +100,10 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./backend
+          platforms: linux/amd64,linux/arm64
           push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: |
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
             ${{ env.IMAGE_NAME }}:latest

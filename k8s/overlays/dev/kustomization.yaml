@@ -6,7 +6,6 @@ namespace: dohjang-dev
 resources:
   - ../../base
   - postgres.yaml
-  - minio.yaml
 
 patches:
   - target:
@@ -33,6 +32,13 @@ patches:
       - op: replace
         path: /data/ALLOW_DEV_LOGIN
         value: "true"
+  - target:
+      kind: PersistentVolumeClaim
+      name: dohjang-media-pvc
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 10Gi
   - target:
       kind: HorizontalPodAutoscaler
       name: dohjang-backend

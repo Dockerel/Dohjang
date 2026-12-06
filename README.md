@@ -6,20 +6,21 @@
 
 ```text
 dohjang/
-├── backend/              # NestJS + Prisma + PostgreSQL(PostGIS) + S3/MinIO/R2
+├── backend/              # NestJS + Prisma + PostgreSQL(PostGIS) + Local SSD (or S3/R2)
 ├── frontend/             # Flutter (iOS / Android)
-├── infra/                # Local Docker Compose (PostgreSQL + MinIO)
+├── infra/                # Local Docker Compose (PostgreSQL, optional S3Mock)
 ├── k8s/                  # Kubernetes Kustomize (base + dev/prod overlays)
 └── .github/workflows/    # GitHub Actions CI/CD (backend + frontend)
 ```
 
 ## Local Development
 
-### 1. Start PostgreSQL + MinIO
+### 1. Start PostgreSQL
 ```bash
 cd infra
 docker compose up -d
 ```
+*(이미지는 기본으로 로컬 디스크 `backend/data/media`에 저장됩니다. S3/R2 모드 테스트 시 `docker compose --profile s3 up -d` 사용)*
 
 ### 2. Backend (NestJS)
 ```bash

@@ -20,6 +20,7 @@ GoogleService-Info.plist
 backend/node_modules/
 backend/dist/
 backend/coverage/
+backend/data/
 backend/*.tsbuildinfo
 
 # Flutter / Mobile Frontend

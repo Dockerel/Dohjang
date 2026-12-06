@@ -5,10 +5,10 @@ metadata:
 data:
   NODE_ENV: "production"
   PORT: "3000"
+  APP_BASE_URL: "https://api.dohjang.app"
   DEEP_LINK_SCHEME: "dohjang"
   JWT_ACCESS_EXPIRES_IN: "15m"
   JWT_REFRESH_EXPIRES_IN: "30d"
   ALLOW_DEV_LOGIN: "false"
-  S3_REGION: "auto"
-  S3_BUCKET: "dohjang-media"
-  S3_FORCE_PATH_STYLE: "true"
+  STORAGE_DRIVER: "local"
+  LOCAL_STORAGE_PATH: "/data/media"

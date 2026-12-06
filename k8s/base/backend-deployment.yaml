@@ -22,6 +22,16 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+      initContainers:
+        - name: init-media-dir
+          image: busybox:1.36
+          command: ["sh", "-c", "mkdir -p /data/media && chown -R 1000:1000 /data/media"]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+          volumeMounts:
+            - name: media-storage
+              mountPath: /data/media
       containers:
         - name: backend
           image: ghcr.io/dockerel/dohjang-backend:latest
@@ -35,6 +45,9 @@ spec:
             - secretRef:
                 name: dohjang-backend-secret
                 optional: true
+          volumeMounts:
+            - name: media-storage
+              mountPath: /data/media
           readinessProbe:
             httpGet:
               path: /health/ready
@@ -56,3 +69,7 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+      volumes:
+        - name: media-storage
+          persistentVolumeClaim:
+            claimName: dohjang-media-pvc

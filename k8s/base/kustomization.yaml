@@ -6,6 +6,7 @@ namespace: dohjang
 resources:
   - namespace.yaml
   - configmap.yaml
+  - media-pvc.yaml
   - backend-deployment.yaml
   - backend-service.yaml
   - backend-hpa.yaml

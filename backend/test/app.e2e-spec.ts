@@ -1,13 +1,30 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import * as fs from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 
+const E2E_LOCAL_PORT = 39091;
+
 describe('Dohjang E2E Flow (Auth -> Groups -> Member Directory -> Pins)', () => {
   let app: INestApplication;
+  let tempMediaDir: string | undefined;
 
   beforeAll(async () => {
+    const isLocalStorage =
+      (process.env.STORAGE_DRIVER ?? 'local').toLowerCase() !== 's3';
+    if (isLocalStorage) {
+      tempMediaDir = await fs.mkdtemp(
+        path.join(os.tmpdir(), 'dohjang-e2e-media-'),
+      );
+      process.env.STORAGE_DRIVER = 'local';
+      process.env.LOCAL_STORAGE_PATH = tempMediaDir;
+      process.env.APP_BASE_URL = `http://127.0.0.1:${E2E_LOCAL_PORT}`;
+    }
+
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -21,11 +38,19 @@ describe('Dohjang E2E Flow (Auth -> Groups -> Member Directory -> Pins)', () => 
         transformOptions: { enableImplicitConversion: true },
       }),
     );
-    await app.init();
+
+    if (isLocalStorage) {
+      await app.listen(E2E_LOCAL_PORT, '127.0.0.1');
+    } else {
+      await app.init();
+    }
   });
 
   afterAll(async () => {
     await app.close();
+    if (tempMediaDir) {
+      await fs.rm(tempMediaDir, { recursive: true, force: true });
+    }
   });
 
   async function devLogin(identifier: string, nickname: string) {
@@ -204,9 +229,13 @@ describe('Dohjang E2E Flow (Auth -> Groups -> Member Directory -> Pins)', () => 
       .expect(200);
     expect(dirMediaRes.body.items).toHaveLength(6);
 
-    // Verify presigned original URL actually downloads from MinIO
+    // Verify signed original & thumbnail URLs actually download
     const dlResp = await fetch(dirMediaRes.body.items[0].originalUrl);
     expect(dlResp.ok).toBe(true);
+    if (dirMediaRes.body.items[0].thumbnailUrl) {
+      const thumbResp = await fetch(dirMediaRes.body.items[0].thumbnailUrl);
+      expect(thumbResp.ok).toBe(true);
+    }
 
     // 9. User B views Group Shared Pins tab (scope=GROUP) & Global World Map (scope=ALL)
     const groupPinsRes = await request(app.getHttpServer())

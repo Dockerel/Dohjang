@@ -17,6 +17,7 @@ services:
       retries: 10
 
   s3mock:
+    profiles: ["s3"]
     image: adobe/s3mock:latest
     container_name: dohjang-s3
     environment:
