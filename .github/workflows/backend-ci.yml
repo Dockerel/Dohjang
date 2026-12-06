@@ -68,8 +68,8 @@ jobs:
       - name: Start S3Mock & verify bucket
         run: |
           docker run -d --name ci-s3 -p 9090:9090 \
-            -e initialBuckets=dohjang-media \
-            -e retainFilesOnExit=false \
+            -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=dohjang-media \
+            -e COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT=false \
             adobe/s3mock:latest
           ready=false
           for i in $(seq 1 40); do
@@ -83,6 +83,7 @@ jobs:
             docker logs ci-s3
             exit 1
           fi
+          curl -sf -X PUT http://localhost:9090/dohjang-media || true
 
       - name: Prisma generate & migrate
         run: |
